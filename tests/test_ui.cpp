@@ -8231,6 +8231,8 @@ private slots:
         f.places.pin(pinDir);
         QQuickItem *pinRow = nullptr;
         QTRY_VERIFY((pinRow = sidebarRowNamed("gamma")) != nullptr);
+        // The repeater creates the row before the sidebar layout positions it.
+        pinRow->parentItem()->ensurePolished();
         QQuickItem *dismissBtn = findChildProp(pinRow, "glyph", QStringLiteral("close"));
         QVERIFY(dismissBtn);
         const QPoint dismissPt = dismissBtn->mapToScene(QPointF(dismissBtn->width() / 2, dismissBtn->height() / 2)).toPoint();
