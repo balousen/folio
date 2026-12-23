@@ -4629,6 +4629,46 @@ private slots:
         QCOMPARE(contents(dir.filePath("notes/b.txt")), QByteArray("new"));
     }
 
+    void fileOpsCopyIsNamedOnlyOnceItsWhole()
+    {
+        // A copy cut short by Folio being killed leaves what's there partway,
+        // which mustn't pass for the file. Copying a pipe keeps it partway.
+        QTemporaryDir from, to;
+        const QByteArray pipe = QFile::encodeName(from.filePath("film"));
+        QVERIFY(mkfifo(pipe.constData(), 0600) == 0);
+        FileOps::Job job;
+        QString error;
+        QFuture<bool> copied = QtConcurrent::run(
+            [&] { return FileOps::copyRecursively(from.filePath("film"), to.filePath("film"), &error, false, &job); });
+        int writer = -1;
+        const auto finish = qScopeGuard([&] {
+            job.cancelled = true;
+            if (writer >= 0)
+                close(writer);
+            copied.waitForFinished();
+        });
+        QVERIFY(QTest::qWaitFor([&] { return (writer = open(pipe.constData(), O_WRONLY | O_NONBLOCK)) >= 0; }));
+        QCOMPARE(::write(writer, "half", 4), 4);
+        QTRY_VERIFY(job.bytes >= 4);
+        QVERIFY(!QFileInfo::exists(to.filePath("film")));
+
+        // One that took the name meanwhile is kept, and nothing else is left.
+        write(to.filePath("film"), "other");
+        close(std::exchange(writer, -1));
+        QVERIFY(!copied.result());
+        QCOMPARE(contents(to.filePath("film")), QByteArray("other"));
+        const auto all = QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot;
+        QCOMPARE(QDir(to.path()).entryList(all), QStringList({"film"}));
+
+        // A drive that can't rename without replacing still gets its copy.
+        FileOps::drivesRefuseNoReplace = true;
+        const auto reset = qScopeGuard([] { FileOps::drivesRefuseNoReplace = false; });
+        write(from.filePath("b.txt"), "b");
+        QVERIFY(FileOps::copyRecursively(from.filePath("b.txt"), to.filePath("b.txt"), &error));
+        QCOMPARE(contents(to.filePath("b.txt")), QByteArray("b"));
+        QCOMPARE(QDir(to.path()).entryList(all), QStringList({"b.txt", "film"}));
+    }
+
     void fileOpsCopyIsNeverOpenToOthersWhileCopying()
     {
         // A private file's copy is private from the start, not only once
@@ -4651,7 +4691,9 @@ private slots:
         QVERIFY(QTest::qWaitFor([&] { return (writer = open(pipe.constData(), O_WRONLY | O_NONBLOCK)) >= 0; }));
         QCOMPARE(::write(writer, "partial", 7), 7);
         QTRY_VERIFY(job.bytes >= 7);
-        QCOMPARE(QFileInfo(to.filePath("secret")).permissions() & (QFile::ReadGroup | QFile::ReadOther),
+        const auto partway = QDir(to.path()).entryInfoList(QDir::Files | QDir::Hidden);
+        QCOMPARE(partway.size(), 1);
+        QCOMPARE(partway.first().permissions() & (QFile::ReadGroup | QFile::ReadOther),
                  QFile::Permissions());
         close(std::exchange(writer, -1));
         QVERIFY(copied.result());
