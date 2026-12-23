@@ -555,8 +555,12 @@ static bool renameNoReplace(const QString &from, const QString &to) {
     struct stat item;
     if (::lstat(source.constData(), &item) != 0)
         return false;
-    if (S_ISDIR(item.st_mode) || ::linkat(AT_FDCWD, source.constData(), AT_FDCWD, target.constData(), 0) != 0) {
-        if (S_ISDIR(item.st_mode) || errno != EEXIST)
+    if (S_ISDIR(item.st_mode) || FileOps::drivesRefuseLinks) {
+        errno = EXDEV;
+        return false;
+    }
+    if (::linkat(AT_FDCWD, source.constData(), AT_FDCWD, target.constData(), 0) != 0) {
+        if (errno != EEXIST)
             errno = EXDEV;
         return false;
     }

@@ -4662,11 +4662,20 @@ private slots:
 
         // A drive that can't rename without replacing still gets its copy.
         FileOps::drivesRefuseNoReplace = true;
-        const auto reset = qScopeGuard([] { FileOps::drivesRefuseNoReplace = false; });
+        const auto reset = qScopeGuard([] { FileOps::drivesRefuseNoReplace = FileOps::drivesRefuseLinks = false; });
         write(from.filePath("b.txt"), "b");
         QVERIFY(FileOps::copyRecursively(from.filePath("b.txt"), to.filePath("b.txt"), &error));
         QCOMPARE(contents(to.filePath("b.txt")), QByteArray("b"));
         QCOMPARE(QDir(to.path()).entryList(all), QStringList({"b.txt", "film"}));
+
+        // So does one that can't link either, which still replaces nothing.
+        FileOps::drivesRefuseLinks = true;
+        write(from.filePath("c.txt"), "c");
+        QVERIFY(FileOps::copyRecursively(from.filePath("c.txt"), to.filePath("c.txt"), &error));
+        QCOMPARE(contents(to.filePath("c.txt")), QByteArray("c"));
+        QVERIFY(!FileOps::copyRecursively(from.filePath("c.txt"), to.filePath("b.txt"), &error));
+        QCOMPARE(contents(to.filePath("b.txt")), QByteArray("b"));
+        QCOMPARE(QDir(to.path()).entryList(all), QStringList({"b.txt", "c.txt", "film"}));
     }
 
     void fileOpsCopyIsNeverOpenToOthersWhileCopying()
