@@ -323,6 +323,7 @@ static bool copyFile(const QString &from, const QString &to, FileOps::Job *job, 
         }
     }
     out.close();
+    ok = ok && out.error() == QFileDevice::NoError;
     // A drive that can't promise not to replace what's there, nor link, gets a
     // plain rename once the name is seen to be free.
     if (ok && !renameNoReplace(out.fileName(), to))
