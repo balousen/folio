@@ -14,6 +14,8 @@
 #include <QtConcurrent>
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <random>
 #include <sys/stat.h>
 #include <thread>
@@ -4676,6 +4678,24 @@ private slots:
         QVERIFY(!FileOps::copyRecursively(from.filePath("c.txt"), to.filePath("b.txt"), &error));
         QCOMPARE(contents(to.filePath("b.txt")), QByteArray("b"));
         QCOMPARE(QDir(to.path()).entryList(all), QStringList({"b.txt", "c.txt", "film"}));
+
+        // Not even a file that takes the name just as the copy is named.
+        for (int i = 0; i < 2000; ++i) {
+            const QString name = to.filePath("race" + QString::number(i));
+            std::atomic<bool> go = false;
+            bool made = false;
+            std::thread other([&] {
+                while (!go) { }
+                std::this_thread::sleep_for(std::chrono::microseconds(i % 100));
+                QFile file(name);
+                made = file.open(QIODevice::WriteOnly | QIODevice::NewOnly) && file.write("other") == 5;
+            });
+            go = true;
+            const bool copied = FileOps::copyRecursively(from.filePath("c.txt"), name, &error);
+            other.join();
+            QVERIFY(copied != made);
+            QCOMPARE(contents(name), QByteArray(made ? "other" : "c"));
+        }
     }
 
     void fileOpsCopyIsNeverOpenToOthersWhileCopying()

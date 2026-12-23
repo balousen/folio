@@ -255,6 +255,22 @@ static bool writeAll(int fd, const char *data, qint64 size) {
 
 static bool renameNoReplace(const QString &from, const QString &to);
 
+// Names a finished copy on a drive that can't promise not to replace what's
+// there, nor link. An empty file claims the name first, which fails when it's
+// taken, so the rename only ever replaces that.
+static bool renameOverClaim(const QString &from, const QString &to) {
+    const QByteArray source = QFile::encodeName(from), target = QFile::encodeName(to);
+    const int claim = ::open(target.constData(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (claim < 0)
+        return false;
+    ::close(claim);
+    if (::rename(source.constData(), target.constData()) == 0)
+        return true;
+    // Some drives never rename onto a file, so there it's safe without one.
+    ::unlink(target.constData());
+    return ::rename(source.constData(), target.constData()) == 0;
+}
+
 // Copies a file a piece at a time, so a big one can be stopped partway (and
 // is then removed), counting what's copied. copy_file_range lets the kernel
 // do the copying, which on btrfs shares the blocks rather than copying them;
@@ -324,11 +340,8 @@ static bool copyFile(const QString &from, const QString &to, FileOps::Job *job, 
     }
     out.close();
     ok = ok && out.error() == QFileDevice::NoError;
-    // A drive that can't promise not to replace what's there, nor link, gets a
-    // plain rename once the name is seen to be free.
     if (ok && !renameNoReplace(out.fileName(), to))
-        ok = errno == EXDEV && !taken(to)
-             && ::rename(QFile::encodeName(out.fileName()).constData(), QFile::encodeName(to).constData()) == 0;
+        ok = errno == EXDEV && renameOverClaim(out.fileName(), to);
     if (!ok)
         out.remove();
     return ok;
