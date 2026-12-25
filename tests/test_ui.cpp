@@ -6,6 +6,7 @@
 #include <QPainter>
 #include <QQmlPropertyMap>
 #include <QSignalSpy>
+#include <QStyleHints>
 
 #include <algorithm>
 #include <cmath>
@@ -2901,13 +2902,35 @@ private slots:
         // Scrolled well down, by putting the cursor far on.
         root->setProperty("cursor", 60);
         // In the columns, in the column of the folder shown, after its parent's.
-        const QPoint at(viewType == "FolderColumns" ? 390 : 200, window->height() / 2);
+        // On a tile in the grid, not in the space around one.
+        const QPoint at(viewType == "FolderColumns" ? 390 : 100, 160);
         QVariant expected;
         // Once the view has scrolled to the cursor and drawn what's there.
         QTRY_VERIFY((QMetaObject::invokeMethod(root.get(), "nameAt", Q_RETURN_ARG(QVariant, expected), Q_ARG(QVariant, at.x()), Q_ARG(QVariant, at.y())),
                      !expected.toString().isEmpty()));
         QTest::mouseClick(window, Qt::RightButton, {}, at);
         QTRY_COMPARE(root->property("menuFor").toString(), expected.toString());
+
+        // On a touchscreen a tap opens no menu, holding does, and a swipe
+        // scrolls rather than dragging the file away.
+        root->setProperty("menuFor", "");
+        static QPointingDevice *finger = QTest::createTouchDevice();
+        QTest::touchEvent(window, finger).press(0, at, window);
+        QTest::touchEvent(window, finger).release(0, at, window);
+        QCOMPARE(root->property("menuFor").toString(), QString());
+        QTest::qWait(QGuiApplication::styleHints()->mouseDoubleClickInterval() + 50);
+        QTest::touchEvent(window, finger).press(0, at, window);
+        QTRY_COMPARE(root->property("menuFor").toString(), expected.toString());
+        QTest::touchEvent(window, finger).release(0, at, window);
+        QTest::touchEvent(window, finger).press(0, at, window);
+        for (int y = 5; y <= 240; y += 5) {
+            QTest::qWait(10);
+            QTest::touchEvent(window, finger).move(0, at + QPoint(0, y), window);
+        }
+        QTest::touchEvent(window, finger).release(0, at + QPoint(0, 240), window);
+        QVariant after;
+        QVERIFY(QMetaObject::invokeMethod(root.get(), "nameAt", Q_RETURN_ARG(QVariant, after), Q_ARG(QVariant, at.x()), Q_ARG(QVariant, at.y())));
+        QVERIFY(after.toString() != expected.toString());
     }
 
     // The columns' own right-click handlers, for a folder on the way here
