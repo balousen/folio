@@ -2933,6 +2933,38 @@ private slots:
         QVERIFY(after.toString() != expected.toString());
     }
 
+    // Holding a sidebar row opens its menu without also going to its folder
+    // when the finger lifts.
+    void holdingAButtonOpensItsMenuWithoutClickingIt()
+    {
+        QQmlEngine engine;
+        QQmlComponent component(&engine);
+        component.setData(R"(
+            import QtQuick
+            import QtQuick.Templates as T
+            Window {
+                width: 200; height: 100; visible: true
+                property int clicks: 0
+                property int menus: 0
+                T.AbstractButton { anchors.fill: parent; onClicked: clicks++; MenuHandler { onOpened: menus++ } }
+            }
+        )", QUrl::fromLocalFile(sourceFolder() + "/HoldTest.qml"));
+        std::unique_ptr<QObject> root(component.create());
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        static QPointingDevice *finger = QTest::createTouchDevice();
+        const QPoint at(100, 50);
+        QTest::touchEvent(window, finger).press(0, at, window);
+        QTRY_COMPARE(root->property("menus").toInt(), 1);
+        QTest::touchEvent(window, finger).release(0, at, window);
+        QCOMPARE(root->property("clicks").toInt(), 0);
+        QTest::touchEvent(window, finger).press(0, at, window);
+        QTest::touchEvent(window, finger).release(0, at, window);
+        QCOMPARE(root->property("clicks").toInt(), 1);
+        QCOMPARE(root->property("menus").toInt(), 1);
+    }
+
     // The columns' own right-click handlers, for a folder on the way here
     // and for what's inside the selected folder, pick what's under the
     // pointer in a scrolled column too, and say the folder it's in.
