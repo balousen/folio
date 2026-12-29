@@ -3727,6 +3727,7 @@ private slots:
         QCOMPARE(theme.textScale(), 1.0);
         QmlTestHost host(nullptr, false);
         host.setContextProperty("theme", &theme);
+        host.setContextProperty("translator", QVariantMap{{"language", "en"}});
 
         QVERIFY2(host.loadData(R"qml(
             import QtQuick
@@ -4564,6 +4565,7 @@ private slots:
         Theme theme(dir.filePath("theme"));
         QmlTestHost host(nullptr, false);
         host.setContextProperty("theme", &theme);
+        host.setContextProperty("translator", QVariantMap{{"language", "en"}});
         QVERIFY2(host.loadUrl(QUrl("qrc:/FolioUI/HelpOverlay.qml")), qPrintable(host.lastError));
         QVERIFY2(host.warnings.isEmpty(), qPrintable(host.warnings.join('\n')));
 
