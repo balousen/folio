@@ -34,9 +34,8 @@ public:
     // in a language, by its Omarchy code.
     static QString pluralCategory(const QString &code, long long n);
 
-    // A translation to name a file with, without the invisible mark that some
-    // right-to-left ones start with.
-    static QString fileName(const QString &text);
+    // Drop the display mark before using a translation as a file name or plugin input.
+    static QString unmarked(const QString &text);
 
     // The strings for `language` from the catalogs in `directory`: English
     // first, then the base language and the regional one over it (pt, then

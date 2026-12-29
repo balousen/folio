@@ -73,10 +73,10 @@ QLocale dateLocale(const QLocale &fallback) {
 
 // Qt lays a text out by its first letter, so a right-to-left translation that
 // starts with a name or a Latin word would run left to right. A leading
-// right-to-left mark sets its direction. A tag's own letters don't count.
+// right-to-left mark sets its direction.
 QString marked(const QString &text) {
     static const QRegularExpression rightToLeft("[\\p{Hebrew}\\p{Arabic}]");
-    static const QRegularExpression startsOtherwise("^(?:<[^>]*>|[^<%&\\p{L}])*[%&\\p{Latin}]");
+    static const QRegularExpression startsOtherwise("^[^%\\p{L}\\x{200f}]*[%\\p{Latin}]");
     return text.contains(rightToLeft) && text.contains(startsOtherwise) ? QChar(0x200f) + text : text;
 }
 
@@ -91,7 +91,7 @@ QJsonValue marked(const QJsonValue &value) {
 
 } // namespace
 
-QString Translator::fileName(const QString &text) {
+QString Translator::unmarked(const QString &text) {
     return text.startsWith(QChar(0x200f)) ? text.mid(1) : text;
 }
 

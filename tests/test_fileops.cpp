@@ -4602,7 +4602,7 @@ private slots:
         QVERIFY(QCoreApplication::installTranslator(&translator));
         ops.extract({dir.filePath("sub/...tar")});
         QVERIFY(done.wait(5000));
-        QCOMPARE(done.last().at(1).toString(), QString("...tar کے مندرجات"));
+        QCOMPARE(contents(dir.filePath("sub/...tar کے مندرجات/b.txt")), QByteArray("b"));
     }
 
     void undoAndRedoAMergingExtract()
