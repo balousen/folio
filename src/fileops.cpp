@@ -3,6 +3,7 @@
 #include "foldermodel.h"
 #include "notifications.h"
 #include "previewer.h"
+#include "translator.h"
 
 #include <QClipboard>
 #include <QDir>
@@ -227,8 +228,8 @@ QString FileOps::freeName(const QString &folder, const QString &name) {
     for (int n = 1;; ++n) {
         // One arg() for all three: a name holding "%2" would otherwise be
         // filled in again.
-        const QString candidate = n == 1 ? QObject::tr("%1 (copy)%2").arg(base, ext)
-                                         : QObject::tr("%1 (copy %2)%3").arg(base, QString::number(n), ext);
+        const QString candidate = n == 1 ? Translator::fileName(QObject::tr("%1 (copy)%2")).arg(base, ext)
+                                         : Translator::fileName(QObject::tr("%1 (copy %2)%3")).arg(base, QString::number(n), ext);
         if (!taken(dir.filePath(candidate)))
             return candidate;
     }
@@ -1376,7 +1377,7 @@ void FileOps::duplicate(const QString &path) {
 }
 
 QString FileOps::archiveName(const QStringList &paths, const QString &folder) {
-    const QString base = paths.size() == 1 ? QFileInfo(paths.first()).fileName() : tr("Archive");
+    const QString base = paths.size() == 1 ? QFileInfo(paths.first()).fileName() : Translator::fileName(tr("Archive"));
     return freeName(folder, base + ".zip");
 }
 
@@ -2214,9 +2215,9 @@ QString FileOps::rename(const QString &path, const QString &name) {
 QString FileOps::suggestNewFolderName(const QString &folder) const {
     // Not "New Folder", the menu's command: many languages word a command
     // as a verb and a name as a noun.
-    QString name = tr("Untitled Folder");
+    QString name = Translator::fileName(tr("Untitled Folder"));
     for (int n = 2; taken(QDir(folder).filePath(name)); ++n)
-        name = tr("Untitled Folder %1").arg(n);
+        name = Translator::fileName(tr("Untitled Folder %1")).arg(n);
     return name;
 }
 
