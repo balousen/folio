@@ -1620,7 +1620,7 @@ static QString unpack(const QString &archive, const QString &into, FileOps::Job 
     // "...tar" would leave "..", the folder beside the archive.
     QString base = dot > 0 ? name.left(dot) : name;
     if (base == "." || base == "..")
-        base = FileOps::tr("%1 contents").arg(name);
+        base = Translator::fileName(FileOps::tr("%1 contents")).arg(name);
     const QString folder = QDir(into).filePath(base);
     QDir().mkdir(folder);
     // bsdtar refuses absolute paths, "..", and writing through a link, unless

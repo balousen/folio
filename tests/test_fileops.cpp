@@ -4594,6 +4594,15 @@ private slots:
         QCOMPARE(everything(dir.path()), QStringList({"sub"}));
         QCOMPARE(everything(dir.filePath("sub")), QStringList({"...tar", "...tar contents"}));
         QCOMPARE(contents(dir.filePath("sub/...tar contents/b.txt")), QByteArray("b"));
+
+        // A translated folder name must stay free of the display mark.
+        write(source.filePath("language"), "ur\n");
+        write(source.filePath("ur.json"), R"({"%1 contents": "%1 کے مندرجات"})");
+        Translator translator(source.filePath("language"), source.path());
+        QVERIFY(QCoreApplication::installTranslator(&translator));
+        ops.extract({dir.filePath("sub/...tar")});
+        QVERIFY(done.wait(5000));
+        QCOMPARE(done.last().at(1).toString(), QString("...tar کے مندرجات"));
     }
 
     void undoAndRedoAMergingExtract()
